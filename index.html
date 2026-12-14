@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>獅子會例會點歌系統</title>
+<style>
+  :root{--bg:#f6f4ef;--card:#fff;--ink:#22252a;--muted:#6b7280;--accent:#b8860b;
+    --accent2:#14532d;--danger:#b91c1c;--line:#e5e0d5;--radius:14px}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    background:var(--bg);color:var(--ink);font-size:17px;line-height:1.5}
+  header{background:var(--accent2);color:#fff;padding:14px 16px;text-align:center}
+  header h1{margin:0;font-size:22px;letter-spacing:1px}
+  header .sub{font-size:14px;opacity:.9;margin-top:2px}
+  #demoBanner{display:none;background:#fef3c7;color:#92400e;text-align:center;
+    padding:8px 12px;font-size:15px;font-weight:600}
+  nav{display:flex;position:sticky;top:0;background:var(--card);z-index:10;
+    border-bottom:1px solid var(--line)}
+  nav button{flex:1;padding:13px 0;font-size:17px;font-weight:700;background:none;
+    border:none;color:var(--muted);cursor:pointer}
+  nav button.active{color:var(--accent2);border-bottom:3px solid var(--accent)}
+  main{max-width:640px;margin:0 auto;padding:14px 12px 90px}
+  section.page{display:none} section.page.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px;margin-bottom:12px}
+  .card h2{margin:0 0 10px;font-size:18px}
+  .now{background:linear-gradient(135deg,#14532d,#1d6a3e);color:#fff;border:none}
+  .now .label{font-size:14px;opacity:.85}
+  .now .song{font-size:26px;font-weight:800;margin:2px 0}
+  .nextSong{font-size:17px;margin-top:8px}
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .grid button{padding:12px 0;font-size:18px;font-weight:700;border-radius:10px;
+    border:1px solid var(--line);background:#fff;cursor:pointer}
+  .grid button.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
+  label{display:block;font-size:15px;color:var(--muted);margin:10px 0 4px}
+  input,select{width:100%;padding:12px;font-size:17px;border:1px solid var(--line);
+    border-radius:10px;background:#fff}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  button.primary{width:100%;padding:15px;font-size:19px;font-weight:800;border:none;
+    border-radius:12px;background:var(--accent2);color:#fff;cursor:pointer;margin-top:14px}
+  button.primary:disabled{opacity:.5}
+  button.gold{background:var(--accent)}
+  button.small{padding:8px 12px;font-size:15px;border-radius:9px;border:1px solid var(--line);
+    background:#fff;cursor:pointer;font-weight:600}
+  button.danger{color:var(--danger);border-color:#fecaca}
+  .result{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-top:8px;
+    cursor:pointer;background:#fffdf5}
+  .result:active{background:#fef3c7}
+  .result .code{font-weight:800;color:var(--accent);font-size:19px}
+  .qitem{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line)}
+  .qitem:last-child{border-bottom:none}
+  .pos{width:34px;height:34px;flex:none;border-radius:50%;background:var(--accent2);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:800}
+  .qitem .info{flex:1;min-width:0}
+  .qitem .title{font-weight:700;font-size:18px;word-break:break-all}
+  .meta{font-size:14px;color:var(--muted)}
+  .badge{display:inline-block;padding:1px 8px;border-radius:99px;background:#fef3c7;
+    color:#92400e;font-size:13px;font-weight:700;margin-left:4px}
+  .empty{text-align:center;color:var(--muted);padding:22px 0}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(80px);
+    background:#22252a;color:#fff;padding:12px 20px;border-radius:99px;font-size:16px;
+    transition:transform .25s;z-index:50;max-width:92vw;text-align:center}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  .qr{text-align:center}.qr img{width:220px;height:220px}
+  .qr .url{font-size:13px;color:var(--muted);word-break:break-all}
+  a{color:var(--accent2);font-weight:600}
+  .hint{font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>獅子會例會點歌系統</h1>
+  <div class="sub" id="headSub">載入中…</div>
+</header>
+<div id="demoBanner">示範模式：後台尚未連接，資料只存在這支手機，不會同步</div>
+
+<nav>
+  <button data-page="order" class="active">我要點歌</button>
+  <button data-page="queue">目前順序</button>
+  <button data-page="dj">DJ 管理</button>
+</nav>
+
+<main>
+  <!-- 點歌 -->
+  <section class="page active" id="page-order">
+    <div class="card now">
+      <div class="label">🎤 演唱中</div>
+      <div class="song" id="nowSong">尚未開始</div>
+      <div class="nextSong" id="nextSong"></div>
+    </div>
+
+    <div class="card">
+      <h2>1. 選你的編號</h2>
+      <div class="grid" id="memberGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. 搜尋歌曲編號（今晚系統：<span class="sysName">音圓</span>）</h2>
+      <div class="row">
+        <input id="searchKw" placeholder="輸入歌名或歌手" autocomplete="off">
+        <button class="small" id="searchBtn" style="flex:0 0 84px">搜尋</button>
+      </div>
+      <div id="searchResults"></div>
+      <p class="hint">查不到沒關係：直接在下面填歌名送出，編號由 DJ 補。
+        也可到 <a id="kingLink" href="https://song.corp.com.tw" target="_blank" rel="noopener">台灣點歌王</a> 外部查詢。</p>
+    </div>
+
+    <div class="card">
+      <h2>3. 確認送出</h2>
+      <label>歌名（必填）</label>
+      <input id="fTitle" placeholder="例如：月亮代表我的心">
+      <div class="row">
+        <div><label>歌手</label><input id="fSinger" placeholder="可留空"></div>
+        <div><label>歌曲編號</label><input id="fCode" placeholder="可留空，DJ 補" inputmode="numeric"></div>
+      </div>
+      <button class="primary" id="submitBtn">送出點歌</button>
+      <p class="hint">公平規則：每人第 1 首第一輪、第 2 首第二輪，依輪次排序；
+        遲到的第一輪歌曲會優先排到下一首。</p>
+    </div>
+  </section>
+
+  <!-- 順序 -->
+  <section class="page" id="page-queue">
+    <div class="card now">
+      <div class="label">🎤 演唱中</div>
+      <div class="song" id="nowSong2">尚未開始</div>
+      <div class="nextSong" id="nextSong2"></div>
+    </div>
+    <div class="card">
+      <h2>等待順序 <span class="meta" id="queueMeta"></span></h2>
+      <div id="queueList"><div class="empty">目前沒有等待中的歌曲</div></div>
+    </div>
+    <div class="card qr">
+      <h2>掃 QR Code 一起點歌</h2>
+      <img id="qrImg" alt="點歌網址 QR Code">
+      <div class="url" id="pageUrl"></div>
+    </div>
+  </section>
+
+  <!-- DJ -->
+  <section class="page" id="page-dj">
+    <div class="card">
+      <h2>DJ 管理密碼</h2>
+      <input id="djPassword" type="password" placeholder="輸入管理密碼" autocomplete="current-password">
+      <p class="hint">密碼只存在這支手機的瀏覽器，不會寫進公開程式。</p>
+    </div>
+    <div class="card">
+      <h2>今晚伴唱系統</h2>
+      <div class="row">
+        <select id="djSystem">
+          <option>音圓</option><option>弘音</option><option>金嗓</option>
+          <option>瑞影</option><option>其他</option>
+        </select>
+        <button class="small" id="setSystemBtn" style="flex:0 0 110px">套用系統</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>播放控制</h2>
+      <button class="primary gold" id="nextBtn" style="margin-top:0">唱完，換下一首</button>
+      <div class="row" style="margin-top:10px">
+        <button class="small" id="skipBtn">跳過演唱中</button>
+        <button class="small" id="undoBtn">復原上一步</button>
+        <button class="small danger" id="newSessionBtn">開新場次</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>完整順序（可補編號／刪除）</h2>
+      <div id="djList"><div class="empty">目前沒有歌曲</div></div>
+    </div>
+    <div class="card">
+      <h2>後台連接設定</h2>
+      <label>Google Apps Script 後台網址（部署後貼上，結尾是 /exec）</label>
+      <input id="apiUrlInput" placeholder="https://script.google.com/macros/s/…/exec">
+      <button class="primary" id="saveApiBtn">儲存並連接</button>
+      <p class="hint">儲存後，QR Code 會自動帶上後台網址，成員掃碼即可同步點歌。</p>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* 後台網址：部署 Apps Script 後可直接填在這裡（網址本身不是秘密，
+   DJ 密碼在後台驗證，不寫進前台）；也可由 DJ 在「後台連接設定」貼上，
+   或用網址參數 ?api= 帶入（QR Code 會自動帶）。 */
+var DEFAULT_API_URL = '';
+
+var params = new URLSearchParams(location.search);
+var apiUrl = params.get('api') || localStorage.getItem('apiUrl') || DEFAULT_API_URL;
+var demoMode = !apiUrl;
+var selectedMember = Number(localStorage.getItem('memberNo') || 0) || null;
+var state = null;
+var busy = false;
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+var toastTimer;
+function toast(msg){
+  var t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3200);
+}
+
+/* ---------- API（正式模式） ---------- */
+function api(action, data){
+  if (demoMode) return demoApi(action, data || {});
+  return fetch(apiUrl, {
+    method: 'POST',
+    headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify(Object.assign({action: action}, data || {}))
+  }).then(function(r){ return r.json(); }).then(function(j){
+    if (!j.ok) throw new Error(j.error || '後台發生錯誤');
+    return j;
+  });
+}
+
+/* ---------- 示範模式（後台未連接時，本機模擬同一套排序邏輯） ---------- */
+var demo = { system:'音圓', songs:[], seq:0 };
+function demoRound(member){
+  return demo.songs.filter(function(s){ return s.member===member && s.status!=='已刪除'; }).length + 1;
+}
+function demoQueue(){
+  return demo.songs.filter(function(s){ return s.status==='等待中'; }).sort(function(a,b){
+    return a.round-b.round || a.seq-b.seq;
+  }).map(function(s,i){ s.position=i+1; return s; });
+}
+function demoState(){
+  var playing = demo.songs.filter(function(s){ return s.status==='演唱中'; })[0] || null;
+  return { ok:true, system:demo.system, status:'進行中（示範）', sessionDate:'',
+    members:Array.from({length:40},function(_,i){ return {no:i+1,name:''}; }),
+    playing:playing, queue:demoQueue(),
+    doneCount:demo.songs.filter(function(s){ return s.status==='已唱完'||s.status==='已跳過'; }).length };
+}
+function demoPromote(){
+  var q = demoQueue(); if (q[0]) q[0].status='演唱中';
+}
+function demoApi(action, d){
+  return Promise.resolve().then(function(){
+    if (action==='getState') return demoState();
+    if (action==='searchSongs') return {ok:true, results:[], note:'示範模式無法查詢，請用外部連結或手填'};
+    if (action==='addSong'){
+      var s = { id:'d'+(++demo.seq), member:d.member, name:'', title:d.title, singer:d.singer||'',
+        code:d.code||'', system:demo.system, round:demoRound(d.member), status:'等待中', seq:demo.seq };
+      demo.songs.push(s);
+      var st = demoState();
+      var mine = st.queue.filter(function(x){ return x.id===s.id; })[0];
+      return {ok:true, song:s, position:mine?mine.position:null, state:st};
+    }
+    // DJ 操作（示範模式不驗證密碼）
+    var playing = demo.songs.filter(function(s){ return s.status==='演唱中'; })[0];
+    if (action==='djNext'){ if (playing) playing.status='已唱完'; demoPromote(); }
+    else if (action==='djSkip'){
+      var t = d.songId ? demo.songs.filter(function(s){return s.id===d.songId;})[0] : playing;
+      if (t){ var was=t.status==='演唱中'; t.status='已跳過'; if (was) demoPromote(); }
+    }
+    else if (action==='djDelete'){
+      var del = demo.songs.filter(function(s){return s.id===d.songId;})[0];
+      if (del){ var wp=del.status==='演唱中'; del.status='已刪除'; if (wp) demoPromote(); }
+    }
+    else if (action==='djSetCode'){
+      var sc = demo.songs.filter(function(s){return s.id===d.songId;})[0];
+      if (sc) sc.code = d.code;
+    }
+    else if (action==='djSetSystem'){ demo.system = d.system; }
+    else if (action==='djNewSession'){ demo.songs=[]; if (d.system) demo.system=d.system; }
+    else if (action==='djUndo'){ throw new Error('示範模式不支援復原'); }
+    return {ok:true, state:demoState()};
+  });
+}
+
+/* ---------- 畫面 ---------- */
+function songLine(s){
+  if (!s) return '尚未開始';
+  return esc(s.member) + ' 號 ' + esc(s.name || '') + '《' + esc(s.title) + '》' +
+    (s.code ? ' 編號 ' + esc(s.code) : '（編號待補）');
+}
+function render(){
+  if (!state) return;
+  $('headSub').textContent = '今晚系統：' + state.system +
+    (state.sessionDate ? '　' + state.sessionDate : '') + '　' + state.status;
+  document.querySelectorAll('.sysName').forEach(function(el){ el.textContent = state.system; });
+  $('kingLink').href = 'https://song.corp.com.tw/songs.aspx?company=' +
+    encodeURIComponent(state.system === '其他' ? '音圓' : state.system) +
+    '&keyword=' + encodeURIComponent($('searchKw').value.trim());
+  var next = state.queue[0] || null;
+  ['nowSong','nowSong2'].forEach(function(id){ $(id).innerHTML = songLine(state.playing); });
+  ['nextSong','nextSong2'].forEach(function(id){
+    $(id).innerHTML = next ? '下一首：' + songLine(next) : '下一首：—';
+  });
+  $('queueMeta').textContent = '（共 ' + state.queue.length + ' 首等待，已唱／跳過 ' + state.doneCount + ' 首）';
+  $('queueList').innerHTML = state.queue.length ? state.queue.map(function(s){
+    return '<div class="qitem"><div class="pos">' + s.position + '</div><div class="info">' +
+      '<div class="title">' + esc(s.title) + '<span class="badge">第' + s.round + '輪</span></div>' +
+      '<div class="meta">' + s.member + ' 號 ' + esc(s.name||'') +
+      (s.singer ? '・原唱 ' + esc(s.singer) : '') +
+      '・' + esc(s.system) + (s.code ? ' 編號 ' + esc(s.code) : '・編號待補') + '</div></div></div>';
+  }).join('') : '<div class="empty">目前沒有等待中的歌曲</div>';
+
+  var all = (state.playing ? [state.playing] : []).concat(state.queue);
+  $('djList').innerHTML = all.length ? all.map(function(s, i){
+    return '<div class="qitem"><div class="pos">' + (i===0 && state.playing ? '唱' : s.position) + '</div>' +
+      '<div class="info"><div class="title">' + esc(s.title) +
+      '<span class="badge">第' + s.round + '輪</span></div>' +
+      '<div class="meta">' + s.member + ' 號・' + esc(s.system) +
+      (s.code ? ' 編號 ' + esc(s.code) : '・編號待補') + '</div></div>' +
+      '<button class="small" data-setcode="' + s.id + '">補編號</button>' +
+      '<button class="small danger" data-del="' + s.id + '">刪除</button></div>';
+  }).join('') : '<div class="empty">目前沒有歌曲</div>';
+  document.querySelectorAll('[data-setcode]').forEach(function(b){
+    b.onclick = function(){
+      var code = prompt('輸入歌曲編號：');
+      if (code === null) return;
+      djAction('djSetCode', {songId:b.dataset.setcode, code:code.trim()}, '編號已更新');
+    };
+  });
+  document.querySelectorAll('[data-del]').forEach(function(b){
+    b.onclick = function(){
+      if (confirm('確定刪除這首歌？')) djAction('djDelete', {songId:b.dataset.del}, '已刪除');
+    };
+  });
+  if ($('djSystem').value !== state.system) $('djSystem').value = state.system;
+}
+
+function refresh(){
+  return api('getState').then(function(j){ state = j; render(); })
+    .catch(function(e){ toast('讀取失敗：' + e.message); });
+}
+
+/* ---------- 點歌 ---------- */
+function buildMemberGrid(){
+  var g = $('memberGrid'); g.innerHTML = '';
+  for (var n = 1; n <= 40; n++){
+    (function(n){
+      var b = document.createElement('button');
+      b.textContent = n;
+      if (n === selectedMember) b.classList.add('sel');
+      b.onclick = function(){
+        selectedMember = n; localStorage.setItem('memberNo', n);
+        g.querySelectorAll('button').forEach(function(x){ x.classList.remove('sel'); });
+        b.classList.add('sel');
+      };
+      g.appendChild(b);
+    })(n);
+  }
+}
+
+function doSearch(){
+  var kw = $('searchKw').value.trim();
+  if (!kw){ toast('請先輸入歌名或歌手'); return; }
+  $('searchResults').innerHTML = '<p class="hint">查詢中…</p>';
+  api('searchSongs', {keyword:kw, system: state ? state.system : '音圓'})
+  .then(function(j){
+    if (!j.results || !j.results.length){
+      $('searchResults').innerHTML = '<p class="hint">' +
+        esc(j.note || '查不到，請直接填歌名送出，編號由 DJ 補') + '</p>';
+      return;
+    }
+    $('searchResults').innerHTML = j.results.map(function(r, i){
+      return '<div class="result" data-i="' + i + '"><span class="code">' + esc(r.code) + '</span> ' +
+        '<b>' + esc(r.title) + '</b> <span class="meta">' + esc(r.singer||'') + '・' + esc(r.meta||r.system) +
+        '</span></div>';
+    }).join('');
+    document.querySelectorAll('.result').forEach(function(el){
+      el.onclick = function(){
+        var r = j.results[Number(el.dataset.i)];
+        $('fTitle').value = r.title; $('fSinger').value = r.singer || ''; $('fCode').value = r.code;
+        toast('已帶入《' + r.title + '》編號 ' + r.code);
+        $('submitBtn').scrollIntoView({behavior:'smooth', block:'center'});
+      };
+    });
+  }).catch(function(e){
+    $('searchResults').innerHTML = '<p class="hint">查詢失敗（' + esc(e.message) +
+      '），請用外部查詢連結或直接填歌名送出。</p>';
+  });
+}
+
+function submitSong(){
+  if (busy) return;
+  if (!selectedMember){ toast('請先選你的編號'); window.scrollTo({top:0,behavior:'smooth'}); return; }
+  var title = $('fTitle').value.trim();
+  if (!title){ toast('請輸入歌名'); return; }
+  busy = true; $('submitBtn').disabled = true;
+  api('addSong', {member:selectedMember, title:title,
+    singer:$('fSinger').value.trim(), code:$('fCode').value.trim()})
+  .then(function(j){
+    state = j.state; render();
+    toast('點歌成功！《' + title + '》第' + j.song.round + '輪，目前排第 ' + j.position + ' 位');
+    $('fTitle').value = ''; $('fSinger').value = ''; $('fCode').value = '';
+    $('searchResults').innerHTML = '';
+  }).catch(function(e){ toast('點歌失敗：' + e.message); })
+  .finally(function(){ busy = false; $('submitBtn').disabled = false; });
+}
+
+/* ---------- DJ ---------- */
+function djAction(action, data, okMsg){
+  var pw = $('djPassword').value;
+  if (!demoMode && !pw){ toast('請先輸入 DJ 管理密碼'); return; }
+  sessionStorage.setItem('djPassword', pw);
+  api(action, Object.assign({password:pw}, data || {}))
+  .then(function(j){ if (j.state){ state = j.state; render(); } toast(okMsg || '完成'); })
+  .catch(function(e){ toast('操作失敗：' + e.message); });
+}
+
+/* ---------- 初始化 ---------- */
+document.querySelectorAll('nav button').forEach(function(b){
+  b.onclick = function(){
+    document.querySelectorAll('nav button').forEach(function(x){ x.classList.remove('active'); });
+    b.classList.add('active');
+    document.querySelectorAll('section.page').forEach(function(p){ p.classList.remove('active'); });
+    $('page-' + b.dataset.page).classList.add('active');
+    refresh();
+  };
+});
+$('searchBtn').onclick = doSearch;
+$('searchKw').addEventListener('keydown', function(e){ if (e.key === 'Enter') doSearch(); });
+$('submitBtn').onclick = submitSong;
+$('nextBtn').onclick = function(){ djAction('djNext', {}, '已換下一首'); };
+$('skipBtn').onclick = function(){ djAction('djSkip', {}, '已跳過'); };
+$('undoBtn').onclick = function(){ djAction('djUndo', {}, '已復原'); };
+$('newSessionBtn').onclick = function(){
+  if (confirm('開新場次會清空目前順序（紀錄保留在試算表），確定嗎？'))
+    djAction('djNewSession', {system:$('djSystem').value}, '已開新場次');
+};
+$('setSystemBtn').onclick = function(){
+  djAction('djSetSystem', {system:$('djSystem').value}, '今晚系統已改為 ' + $('djSystem').value);
+};
+$('djPassword').value = sessionStorage.getItem('djPassword') || '';
+$('apiUrlInput').value = apiUrl;
+$('saveApiBtn').onclick = function(){
+  var v = $('apiUrlInput').value.trim();
+  if (v && v.indexOf('script.google.com') < 0){ toast('網址看起來不對，應是 script.google.com 開頭、/exec 結尾'); return; }
+  if (v) localStorage.setItem('apiUrl', v); else localStorage.removeItem('apiUrl');
+  location.href = location.pathname; // 重新載入套用
+};
+if (params.get('api')) localStorage.setItem('apiUrl', params.get('api'));
+
+function shareUrl(){
+  var u = location.origin + location.pathname;
+  if (apiUrl) u += '?api=' + encodeURIComponent(apiUrl);
+  return u;
+}
+$('pageUrl').textContent = shareUrl();
+$('qrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=8&data=' +
+  encodeURIComponent(shareUrl());
+if (demoMode) $('demoBanner').style.display = 'block';
+
+buildMemberGrid();
+refresh();
+setInterval(function(){ if (!document.hidden) refresh(); }, 5000);
+</script>
+</body>
+</html>
